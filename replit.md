@@ -1,6 +1,6 @@
-# [Project name]
+# Threads 海巡機器人
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+A Threads patrol reply bot: it searches Threads for user-configured keywords, AI-judges which posts are worth replying to, drafts playful replies in a configurable persona, and lets the user review/approve before publishing via the official Threads API. Inspired by github.com/MO7YW4NG/OpenArc.
 
 ## Run & Operate
 
@@ -22,15 +22,25 @@ _Replace the heading above with the project's name, and this line with one sente
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- Frontend: `artifacts/threads-patrol/` (dashboard `/`, review queue `/queue`, settings `/settings`)
+- API routes: `artifacts/api-server/src/routes/` (settings, threads, patrol, posts, dashboard)
+- Patrol engine: `artifacts/api-server/src/lib/patrol.ts`; Threads Graph API client: `src/lib/threadsClient.ts`; AI judge/draft: `src/lib/ai.ts`
+- DB schema: `lib/db/src/schema/` (settings, candidate_posts, patrol_runs, activity_events)
+- API contract: `lib/api-spec/openapi.yaml`
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- Uses official Meta Threads API (graph.threads.net): `keyword_search` for patrol, two-step create+publish for replies. Requires `THREADS_ACCESS_TOKEN` secret.
+- AI via Replit OpenAI integration: cheap model (gpt-5-mini) judges posts 1-5, stronger model (gpt-5.6-terra) drafts replies in the configured persona.
+- Drafts default to human review; `autoPublish` setting skips review (off by default).
+- Per-author reply cooldown and max post age filters mirror OpenArc's behavior.
+- Codegen note: `api-spec codegen` sed-rewrites the generated zod import to `zod/v4` because Orval emits zod-v4 syntax (`z.int()`).
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+- 儀表板: patrol stats, activity feed, keyword breakdown, one-click「立即巡邏」
+- 審核佇列: edit/regenerate/approve-publish/reject reply drafts
+- 設定: keywords, bot persona, need description, threshold, cooldowns, auto-publish
 
 ## User preferences
 

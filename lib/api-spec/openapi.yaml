@@ -3,20 +3,23 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Threads patrol reply bot API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
-    description: Health operations
+  - name: settings
+  - name: patrol
+  - name: posts
+  - name: dashboard
+  - name: threads
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,13 +27,382 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /settings:
+    get:
+      operationId: getSettings
+      tags: [settings]
+      summary: Get bot settings
+      responses:
+        "200":
+          description: Settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+    put:
+      operationId: updateSettings
+      tags: [settings]
+      summary: Update bot settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SettingsUpdate"
+      responses:
+        "200":
+          description: Updated settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+  /threads/status:
+    get:
+      operationId: getThreadsStatus
+      tags: [threads]
+      summary: Threads API connection status
+      responses:
+        "200":
+          description: Connection status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadsStatus"
+  /patrol/run:
+    post:
+      operationId: runPatrol
+      tags: [patrol]
+      summary: Run one full patrol cycle (search, judge, draft)
+      responses:
+        "200":
+          description: Patrol run result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PatrolRun"
+        "400":
+          description: Patrol could not run (e.g. missing config)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiMessage"
+  /patrol/runs:
+    get:
+      operationId: listPatrolRuns
+      tags: [patrol]
+      summary: List recent patrol runs
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20 }
+      responses:
+        "200":
+          description: Patrol runs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PatrolRun"
+  /posts:
+    get:
+      operationId: listPosts
+      tags: [posts]
+      summary: List candidate posts
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [found, judged, drafted, approved, published, rejected, skipped]
+        - name: limit
+          in: query
+          schema: { type: integer, default: 50 }
+      responses:
+        "200":
+          description: Posts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CandidatePost"
+  /posts/{id}:
+    get:
+      operationId: getPost
+      tags: [posts]
+      summary: Get one candidate post
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Post
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CandidatePost"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiMessage"
+  /posts/{id}/draft:
+    patch:
+      operationId: updateDraft
+      tags: [posts]
+      summary: Edit the reply draft text
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DraftUpdate"
+      responses:
+        "200":
+          description: Updated post
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CandidatePost"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiMessage"
+  /posts/{id}/regenerate:
+    post:
+      operationId: regenerateDraft
+      tags: [posts]
+      summary: Regenerate the reply draft with AI
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Updated post with new draft
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CandidatePost"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiMessage"
+  /posts/{id}/approve:
+    post:
+      operationId: approvePost
+      tags: [posts]
+      summary: Approve the draft and publish the reply to Threads
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Published post
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CandidatePost"
+        "400":
+          description: Publish failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiMessage"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiMessage"
+  /posts/{id}/reject:
+    post:
+      operationId: rejectPost
+      tags: [posts]
+      summary: Reject a candidate / draft
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Rejected post
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CandidatePost"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiMessage"
+  /dashboard/stats:
+    get:
+      operationId: getDashboardStats
+      tags: [dashboard]
+      summary: Dashboard summary stats
+      responses:
+        "200":
+          description: Stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+  /dashboard/activity:
+    get:
+      operationId: getRecentActivity
+      tags: [dashboard]
+      summary: Recent activity feed
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20 }
+      responses:
+        "200":
+          description: Activity events
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivityEvent"
 components:
   schemas:
     HealthStatus:
       type: object
       properties:
+        status: { type: string }
+      required: [status]
+    ApiMessage:
+      type: object
+      properties:
+        error: { type: string }
+      required: [error]
+    Settings:
+      type: object
+      properties:
+        keywords:
+          type: array
+          items: { type: string }
+        persona:
+          type: string
+          description: The bot persona / product description used when drafting replies
+        needDescription:
+          type: string
+          description: What kind of posts are worth replying to
+        threshold:
+          type: integer
+          description: Minimum judge score (1-5) to draft a reply
+        maxPostAgeDays: { type: integer }
+        replyCooldownDays: { type: integer }
+        autoPublish: { type: boolean }
+      required: [keywords, persona, needDescription, threshold, maxPostAgeDays, replyCooldownDays, autoPublish]
+    SettingsUpdate:
+      type: object
+      properties:
+        keywords:
+          type: array
+          items: { type: string }
+        persona: { type: string }
+        needDescription: { type: string }
+        threshold: { type: integer, minimum: 1, maximum: 5 }
+        maxPostAgeDays: { type: integer, minimum: 1 }
+        replyCooldownDays: { type: integer, minimum: 0 }
+        autoPublish: { type: boolean }
+    ThreadsStatus:
+      type: object
+      properties:
+        connected: { type: boolean }
+        username: { type: ["string", "null"] }
+        message: { type: ["string", "null"] }
+      required: [connected]
+    PatrolRun:
+      type: object
+      properties:
+        id: { type: integer }
+        startedAt: { type: string }
+        finishedAt: { type: ["string", "null"] }
         status:
           type: string
-      required:
-        - status
-
+          enum: [running, completed, failed]
+        keywords:
+          type: array
+          items: { type: string }
+        found: { type: integer }
+        judged: { type: integer }
+        drafted: { type: integer }
+        published: { type: integer }
+        log: { type: ["string", "null"] }
+      required: [id, startedAt, status, keywords, found, judged, drafted, published]
+    CandidatePost:
+      type: object
+      properties:
+        id: { type: integer }
+        threadsPostId: { type: string }
+        username: { type: string }
+        text: { type: string }
+        permalink: { type: ["string", "null"] }
+        keyword: { type: string }
+        postedAt: { type: ["string", "null"] }
+        score: { type: ["integer", "null"] }
+        judgeReason: { type: ["string", "null"] }
+        draftText: { type: ["string", "null"] }
+        status:
+          type: string
+          enum: [found, judged, drafted, approved, published, rejected, skipped]
+        publishedReplyId: { type: ["string", "null"] }
+        createdAt: { type: string }
+        updatedAt: { type: string }
+      required: [id, threadsPostId, username, text, keyword, status, createdAt, updatedAt]
+    DraftUpdate:
+      type: object
+      properties:
+        draftText: { type: string, minLength: 1 }
+      required: [draftText]
+    DashboardStats:
+      type: object
+      properties:
+        pendingReview: { type: integer }
+        publishedTotal: { type: integer }
+        candidatesTotal: { type: integer }
+        rejectedTotal: { type: integer }
+        lastPatrolAt: { type: ["string", "null"] }
+        keywordBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/KeywordCount"
+      required: [pendingReview, publishedTotal, candidatesTotal, rejectedTotal, keywordBreakdown]
+    KeywordCount:
+      type: object
+      properties:
+        keyword: { type: string }
+        count: { type: integer }
+      required: [keyword, count]
+    ActivityEvent:
+      type: object
+      properties:
+        id: { type: integer }
+        type:
+          type: string
+          enum: [patrol, judged, drafted, published, rejected]
+        message: { type: string }
+        createdAt: { type: string }
+      required: [id, type, message, createdAt]

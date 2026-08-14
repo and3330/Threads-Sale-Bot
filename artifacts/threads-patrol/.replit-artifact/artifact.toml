@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Threads 海巡機器人"
+description = "A Threads patrol sales/reply bot web app. It periodically searches Threads for user-configured keywords, uses AI to judge whether posts are worth replying to, generates playful reply drafts in a configurable persona, and provides a human review queue to approve and publish replies via the official Threads API. Includes a patrol dashboard, review queue, and settings page."
+version = "1.0.0"
+id = "artifacts/threads-patrol"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 21699
+
+[services.development]
+run = "pnpm --filter @workspace/threads-patrol run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/threads-patrol", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/threads-patrol/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21699"
+BASE_PATH = "/"
